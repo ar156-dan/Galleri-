@@ -33,10 +33,8 @@
 <header>
   <h1>Galleri</h1>
   <button id="tilfoej" class="frem">Tilføj</button>
-  <button id="mappe">Mappe</button>
-  <input id="filMappe" type="file" accept="image/*" webkitdirectory multiple class="skjult">
+  <button id="scan" class="skjult">Scan</button>
   <button id="sletAlle">Slet alle</button>
- <button id="scan" class="skjult">Scan</button>
 </header>
 <div id="taeller"></div>
 <div id="gitter"></div>
@@ -62,15 +60,25 @@ const taeller = document.getElementById('taeller');
 const vis = document.getElementById('vis');
 const stort = document.getElementById('stort');
 const visTaeller = document.getElementById('visTaeller');
-const toastEl = document.getElementById('toast'); const filMappe = document.getElementById('filMappe');
+const toastEl = document.getElementById('toast');
 
 let db = null, poster = [], aabenIdx = -1;
+
+const nat = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Galleri;
+if (nat) document.getElementById('scan').classList.remove('skjult');
 
 function toast(t){
   toastEl.textContent = t;
   toastEl.classList.add('vis');
   clearTimeout(toastEl._t);
   toastEl._t = setTimeout(() => toastEl.classList.remove('vis'), 1800);
+}
+
+function b64TilBlob(b64){
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: 'image/jpeg' });
 }
 
 function aabnDb(){
@@ -163,9 +171,7 @@ async function indlaes(){
   tegn();
 }
 
-document.getElementById('tilfoej').onclick = () => filInput.click();
-
-filInput.onchange = async function importér(filer){
+async function importér(filer){
   const billeder = [...filer].filter(f => f.type.startsWith('image/'));
   if (!billeder.length){ toast('Ingen billeder fundet'); return; }
   const kendte = new Set((await alleBilleder()).map(p => p.noegle));
@@ -175,7 +181,7 @@ filInput.onchange = async function importér(filer){
     const noegle = f.name + '|' + f.size + '|' + f.lastModified;
     if (kendte.has(noegle)) continue;
     try{
-      await gem({ blob: f, thumb: await thumb(f), tid: Date.now(), noegle });
+      await gem({ blob: f, thumb: await thumb(f), tid: Date.now(), noegle, uri: null });
       kendte.add(noegle);
       nye++;
     }catch(e){}
@@ -184,17 +190,11 @@ filInput.onchange = async function importér(filer){
   toast(nye ? nye + (nye === 1 ? ' billede tilføjet' : ' billeder tilføjet') : 'Ingen nye billeder');
 }
 
-document.getElementById('mappe').onclick = () => filMappe.click();
+document.getElementById('tilfoej').onclick = () => filInput.click();
 
 filInput.onchange = async () => {
   const f = [...filInput.files];
   filInput.value = '';
-  await importér(f);
-};
-
-filMappe.onchange = async () => {
-  const f = [...filMappe.files];
-  filMappe.value = '';
   await importér(f);
 };
 
@@ -206,13 +206,20 @@ document.getElementById('sletAlle').onclick = async () => {
   toast('Galleriet er tømt');
 };
 
-function aabn(i){
+async function aabn(i){
   aabenIdx = i;
   const p = poster[i];
-  if (!p.URL) p.URL = URL.createObjectURL(p.blob);
-  stort.src = p.URL;
   visTaeller.textContent = (i + 1) + ' / ' + poster.length;
   vis.classList.add('aaben');
+  if (!p.URL && p.blob) p.URL = URL.createObjectURL(p.blob);
+  if (p.URL){ stort.src = p.URL; return; }
+  stort.src = p.thumbURL;
+  try{
+    const d = await nat.laes({ uri: p.uri });
+    p.blob = b64TilBlob(d.data);
+    p.URL = URL.createObjectURL(p.blob);
+    if (aabenIdx === i) stort.src = p.URL;
+  }catch(e){}
 }
 
 document.getElementById('luk').onclick = () => {
@@ -230,7 +237,6 @@ document.getElementById('sletEn').onclick = async () => {
   toast('Slettet');
 };
 
-/* swipe */
 let startX = 0;
 vis.addEventListener('touchstart', e => { startX = e.touches[0].clientX; }, { passive: true });
 vis.addEventListener('touchend', e => {
@@ -247,22 +253,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.getElementById('luk').click();
 });
 
-(async () => {
-  db = await aabnDb();
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  await indlaes();
-})();
-
-const nat = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Galleri;
-if (nat) document.getElementById('scan').classList.remove('skjult');
-
-function b64TilBlob(b64){
-  const bin = atob(b64);
-  const u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return new Blob([u8], { type: 'image/jpeg' });
-}
-
 document.getElementById('scan').onclick = async () => {
   if (!nat) return;
   toast('Leder efter billeder…');
@@ -273,20 +263,33 @@ document.getElementById('scan').onclick = async () => {
     let nye = 0;
     for (const b of liste){
       if (kendte.has(b.uri)) continue;
-      const d = await nat.laes({ uri: b.uri });
-      const blob = b64TilBlob(d.data);
-      await gem({ blob, thumb: await thumb(blob), tid: Date.now(), noegle: b.uri });
-      kendte.add(b.uri);
-      nye++;
-      toast('Indlæser ' + nye + '…');
+      try{
+        const t = await nat.thumb({ uri: b.uri, max: 400 });
+        await gem({
+          thumb: b64TilBlob(t.data),
+          tid: (b.tid || 0) * 1000 || Date.now(),
+          noegle: b.uri,
+          uri: b.uri,
+          blob: null
+        });
+        kendte.add(b.uri);
+        nye++;
+        if (nye % 5 === 0) toast('Indlæser ' + nye + '…');
+      }catch(e){}
     }
     await indlaes();
     toast(nye ? nye + ' nye billeder' : 'Ingen nye billeder');
   }catch(e){
-    toast('Kunne ikke læse billederne');
+    toast('Fejl: ' + (e && e.message ? e.message : e));
   }
 };
- 
+
+(async () => {
+  db = await aabnDb();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  await indlaes();
+})();
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
