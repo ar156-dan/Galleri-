@@ -71,6 +71,25 @@ public class GalleriPlugin extends Plugin {
     call.resolve(r);
   }
 
+@PluginMethod
+  public void thumb(PluginCall call){
+    String uriStr = call.getString("uri");
+    int max = call.getInt("max", 400);
+    try{
+      Uri uri = Uri.parse(uriStr);
+      android.graphics.Bitmap bmp = getContext().getContentResolver()
+        .loadThumbnail(uri, new android.util.Size(max, max), null);
+      java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+      bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, bo);
+      bmp.recycle();
+      JSObject r = new JSObject();
+      r.put("data", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+      call.resolve(r);
+    }catch(Exception e){
+      call.reject(e.getMessage());
+    }
+  }
+  
   @PluginMethod
   public void laes(PluginCall call){
     String uriStr = call.getString("uri");
