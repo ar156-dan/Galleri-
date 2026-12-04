@@ -36,6 +36,7 @@
   <button id="mappe">Mappe</button>
   <input id="filMappe" type="file" accept="image/*" webkitdirectory multiple class="skjult">
   <button id="sletAlle">Slet alle</button>
+ <button id="scan" class="skjult">Scan</button>
 </header>
 <div id="taeller"></div>
 <div id="gitter"></div>
@@ -252,6 +253,40 @@ document.addEventListener('keydown', e => {
   await indlaes();
 })();
 
+const nat = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Galleri;
+if (nat) document.getElementById('scan').classList.remove('skjult');
+
+function b64TilBlob(b64){
+  const bin = atob(b64);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Blob([u8], { type: 'image/jpeg' });
+}
+
+document.getElementById('scan').onclick = async () => {
+  if (!nat) return;
+  toast('Leder efter billeder…');
+  try{
+    const svar = await nat.scan();
+    const liste = svar.billeder || [];
+    const kendte = new Set((await alleBilleder()).map(p => p.noegle));
+    let nye = 0;
+    for (const b of liste){
+      if (kendte.has(b.uri)) continue;
+      const d = await nat.laes({ uri: b.uri });
+      const blob = b64TilBlob(d.data);
+      await gem({ blob, thumb: await thumb(blob), tid: Date.now(), noegle: b.uri });
+      kendte.add(b.uri);
+      nye++;
+      toast('Indlæser ' + nye + '…');
+    }
+    await indlaes();
+    toast(nye ? nye + ' nye billeder' : 'Ingen nye billeder');
+  }catch(e){
+    toast('Kunne ikke læse billederne');
+  }
+};
+ 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
