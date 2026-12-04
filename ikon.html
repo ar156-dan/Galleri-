@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ikoner</title>
+<style>body{background:#12100f;color:#f2e6df;font-family:system-ui;padding:20px}button{width:100%;padding:16px;margin-bottom:10px;border:0;border-radius:10px;background:#e8b48c;color:#241a14;font-size:16px;font-weight:700;font-family:inherit}img{display:block;margin:16px auto;width:140px;border-radius:16px}</style></head>
+<body><button data-s="192">Hent ikon 192</button><button data-s="512">Hent ikon 512</button><img id="vis" alt="">
+<script>
+function tegn(size){
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const x = c.getContext('2d'); const s = size / 512;
+  x.fillStyle = '#12100f'; x.fillRect(0,0,size,size);
+  x.fillStyle = '#e8b48c'; x.beginPath(); x.arc(180*s,170*s,42*s,0,7); x.fill();
+  x.beginPath(); x.moveTo(90*s,390*s); x.lineTo(220*s,215*s); x.lineTo(330*s,340*s); x.lineTo(380*s,285*s); x.lineTo(430*s,390*s); x.closePath(); x.fill();
+  return c.toDataURL('image/png');
+}
+document.querySelectorAll('button').forEach(b => b.onclick = () => {
+  const s = b.dataset.s; document.getElementById('vis').src = tegn(+s);
+  const a = document.createElement('a'); a.href = tegn(+s); a.download = 'ikon-' + s + '.png';
+  document.body.appendChild(a); a.click(); a.remove();
+});
+</script></body></html>
