@@ -19,10 +19,7 @@ import org.json.JSONObject;
 @CapacitorPlugin(
   name = "Galleri",
   permissions = {
-    @Permission(alias = "billeder", strings = {
-      "android.permission.READ_MEDIA_IMAGES",
-      "android.permission.READ_EXTERNAL_STORAGE"
-    })
+    @Permission(alias = "billeder", strings = { "android.permission.READ_MEDIA_IMAGES" })
   }
 )
 public class GalleriPlugin extends Plugin {
@@ -37,7 +34,7 @@ public class GalleriPlugin extends Plugin {
   }
 
   @PermissionCallback
-  private void efterTilladelse(PluginCall call){
+  public void efterTilladelse(PluginCall call){
     if (getPermissionState("billeder") == PermissionState.GRANTED) hent(call);
     else call.reject("Ingen adgang til billeder");
   }
@@ -66,7 +63,7 @@ public class GalleriPlugin extends Plugin {
         }
       }
     } catch (Exception e){
-      call.reject(e.getMessage());
+      call.reject(e.getClass().getSimpleName() + ": " + e.getMessage());
       return;
     }
     JSObject r = new JSObject();
@@ -89,7 +86,7 @@ public class GalleriPlugin extends Plugin {
       r.put("data", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
       call.resolve(r);
     } catch (Exception e){
-      call.reject(e.getMessage());
+      call.reject(e.getClass().getSimpleName() + ": " + e.getMessage());
     }
   }
 }
