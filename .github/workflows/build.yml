@@ -24,6 +24,25 @@ jobs:
         run: npm install
       - name: Tilføj Android
         run: npx cap add android
+      - name: Adgang til billeder
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n</manifest>#' $M
+          cp native/GalleriPlugin.java android/app/src/main/java/dk/ole/galleri/GalleriPlugin.java
+          cat > android/app/src/main/java/dk/ole/galleri/MainActivity.java <<'EOF'
+          package dk.ole.galleri;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            public void onCreate(Bundle savedInstanceState) {
+              registerPlugin(GalleriPlugin.class);
+              super.onCreate(savedInstanceState);
+            }
+          }
+          EOF
       - name: Synk
         run: npx cap sync android
       - name: Byg
